@@ -38,7 +38,6 @@ resource "aws_security_group" "web_sg" {
   }
 }
 
-# 1. Launch Template with AMI, instance type, security group, and UserData
 resource "aws_launch_template" "app_lt" {
   name_prefix   = "${var.project_name}-lt-"
   image_id      = data.aws_ssm_parameter.al2023_ami.value
@@ -47,7 +46,8 @@ resource "aws_launch_template" "app_lt" {
   vpc_security_group_ids = [aws_security_group.web_sg.id]
 
   user_data = base64encode(<<-EOF
-    #!/bin/bash
+    #!/bin/bash -xe
+    exec > /var/log/user-data.log 2>&1
     dnf update -y
     dnf install -y httpd stress-ng
     systemctl enable --now httpd
@@ -63,7 +63,6 @@ resource "aws_launch_template" "app_lt" {
   }
 }
 
-# 2. Auto Scaling Group with min, max, and desired capacities
 resource "aws_autoscaling_group" "app_asg" {
   name                      = "${var.project_name}-asg"
   min_size                  = var.min_size
@@ -85,7 +84,6 @@ resource "aws_autoscaling_group" "app_asg" {
   }
 }
 
-# Scaling policies attached to the Auto Scaling Group
 resource "aws_autoscaling_policy" "scale_out" {
   name                   = "${var.project_name}-scale-out"
   autoscaling_group_name = aws_autoscaling_group.app_asg.name
@@ -102,7 +100,6 @@ resource "aws_autoscaling_policy" "scale_in" {
   cooldown               = 120
 }
 
-# 3. CloudWatch Metric Alarm: Scale-out when CPUUtilization > 70%
 resource "aws_cloudwatch_metric_alarm" "cpu_high_scale_out" {
   alarm_name          = "${var.project_name}-cpu-gt-70-scale-out"
   comparison_operator = "GreaterThanThreshold"
@@ -121,7 +118,6 @@ resource "aws_cloudwatch_metric_alarm" "cpu_high_scale_out" {
   alarm_actions = [aws_autoscaling_policy.scale_out.arn]
 }
 
-# 4. CloudWatch Metric Alarm: Scale-in when CPUUtilization < 30%
 resource "aws_cloudwatch_metric_alarm" "cpu_low_scale_in" {
   alarm_name          = "${var.project_name}-cpu-lt-30-scale-in"
   comparison_operator = "LessThanThreshold"

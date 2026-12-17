@@ -7,13 +7,21 @@ variable "aws_region" {
 variable "project_name" {
   description = "Prefix used for naming AWS resources"
   type        = string
-  default     = "cpu-asg-demo"
+
+  validation {
+    condition     = length(var.project_name) > 0
+    error_message = "project_name must not be empty."
+  }
 }
 
 variable "instance_type" {
   description = "EC2 instance type used in the Launch Template"
   type        = string
-  default     = "t3.micro"
+
+  validation {
+    condition     = contains(["t2.micro", "t3.micro", "t3.small"], var.instance_type)
+    error_message = "instance_type must be one of t2.micro, t3.micro, or t3.small."
+  }
 }
 
 variable "min_size" {
